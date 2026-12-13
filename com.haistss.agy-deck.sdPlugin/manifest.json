@@ -1,0 +1,78 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "Name": "Antigravity Quota Deck",
+  "Version": "0.1.0.2",
+  "Author": "haistss",
+  "Description": "Monitor Antigravity (agy) model quotas across multiple accounts on Elgato Stream Deck XL (32 keys).",
+  "Category": "Antigravity",
+  "CategoryIcon": "imgs/category",
+  "Icon": "imgs/plugin",
+  "CodePath": "bin/plugin.js",
+  "SDKVersion": 2,
+  "Software": {
+    "MinimumVersion": "7.1"
+  },
+  "OS": [
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    },
+    {
+      "Platform": "mac",
+      "MinimumVersion": "12"
+    }
+  ],
+  "Nodejs": {
+    "Version": "20",
+    "Debug": "enabled"
+  },
+  "Actions": [
+    {
+      "Name": "Quota Tile",
+      "UUID": "com.haistss.agy-deck.quota",
+      "Icon": "imgs/quota",
+      "Tooltip": "Display remaining quota and reset countdown for one account + model group + window.",
+      "PropertyInspectorPath": "ui/quota-tile.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/quota",
+          "TitleAlignment": "middle"
+        }
+      ]
+    },
+    {
+      "Name": "Account Summary",
+      "UUID": "com.haistss.agy-deck.account-summary",
+      "Icon": "imgs/summary",
+      "Tooltip": "Display account header and minimum remaining quota across all model groups (ideal for Column 1 of Stream Deck XL).",
+      "PropertyInspectorPath": "ui/account-summary.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/summary",
+          "TitleAlignment": "middle"
+        }
+      ]
+    },
+    {
+      "Name": "Refresh All Quotas",
+      "UUID": "com.haistss.agy-deck.refresh-all",
+      "Icon": "imgs/refresh",
+      "Tooltip": "Force immediate refresh of all configured Antigravity accounts.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/refresh",
+          "TitleAlignment": "middle"
+        }
+      ]
+    }
+  ]
+}

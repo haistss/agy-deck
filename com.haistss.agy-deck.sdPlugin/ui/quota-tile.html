@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <title>Antigravity Quota Tile</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #2b2b2b;
+      color: #e5e7eb;
+      margin: 0;
+      padding: 12px;
+      font-size: 12px;
+    }
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #9ca3af;
+      margin: 12px 0 6px;
+    }
+    .runtime-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #1f2937;
+      border: 1px solid #374151;
+      border-radius: 6px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+    }
+    .runtime-sub { font-size: 11px; color: #9ca3af; margin-top: 2px; }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+      margin-right: 6px;
+      flex-shrink: 0;
+    }
+    .dot.ok { background: #22c55e; }
+    .dot.warn { background: #f59e0b; }
+    .dot.info { background: #38bdf8; }
+    .dot.err { background: #ef4444; }
+    .field { margin-bottom: 8px; }
+    label { display: block; color: #9ca3af; margin-bottom: 3px; font-weight: 600; font-size: 11px; }
+    input[type="text"], select {
+      width: 100%;
+      background: #383838;
+      color: #fff;
+      border: 1px solid #4b5563;
+      border-radius: 5px;
+      padding: 6px 8px;
+      font-size: 12px;
+    }
+    button {
+      background: #0284c7;
+      color: #fff;
+      border: none;
+      border-radius: 5px;
+      padding: 5px 10px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+    button:hover { background: #0369a1; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.secondary { background: #374151; }
+    button.secondary:hover { background: #4b5563; }
+    button.danger { background: #7f1d1d; }
+    button.danger:hover { background: #991b1b; }
+    .account-list { display: flex; flex-direction: column; gap: 6px; }
+    .account-card {
+      background: #333;
+      border: 1px solid #444;
+      border-radius: 6px;
+      padding: 6px 8px;
+    }
+    .account-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .account-info { display: flex; align-items: center; min-width: 0; gap: 6px; }
+    .account-name { font-weight: 700; color: #f9fafb; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .account-meta { font-size: 11px; color: #9ca3af; }
+    .account-actions { display: flex; gap: 4px; flex-shrink: 0; }
+    .login-panel {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid #444;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .login-row { display: flex; gap: 6px; align-items: center; }
+    .login-err { color: #fca5a5; font-size: 11px; }
+    .add-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      margin-top: 8px;
+    }
+    input[type="color"] {
+      width: 30px;
+      height: 28px;
+      padding: 0;
+      border: 1px solid #4b5563;
+      border-radius: 5px;
+      background: transparent;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    hr { border: none; border-top: 1px solid #3f3f46; margin: 12px 0; }
+  </style>
+</head>
+<body>
+  <div class="runtime-bar">
+    <div>
+      <div id="runtimeStatus"><span class="dot warn"></span>Verificando distro WSL2...</div>
+      <div id="runtimeSub" class="runtime-sub">Cofre DPAPI + WSL RAM-only (tmpfs)</div>
+    </div>
+    <button id="installRuntimeBtn" type="button" style="display:none;">Instalar / Atualizar</button>
+  </div>
+
+  <div class="section-title">Configuração desta Tecla</div>
+
+  <div class="field">
+    <label for="accountSelect">Conta</label>
+    <select id="accountSelect"></select>
+  </div>
+
+  <div class="field">
+    <label for="groupSelect">Grupo de Modelos</label>
+    <select id="groupSelect"></select>
+  </div>
+
+  <div class="field">
+    <label for="bucketSelect">Janela / Limite</label>
+    <select id="bucketSelect"></select>
+  </div>
+
+  <div class="field">
+    <label for="customTitle">Título customizado (opcional)</label>
+    <input id="customTitle" type="text" placeholder="Usa o nome da conta se vazio" />
+  </div>
+
+  <hr />
+
+  <div class="section-title">Contas Isoladas (Cofre Windows + RAM)</div>
+  <div id="accountList" class="account-list"></div>
+
+  <div class="add-row">
+    <input id="newAccountName" type="text" placeholder="Nova conta (ex.: Trabalho)" />
+    <input id="newAccountColor" type="color" value="#a855f7" title="Cor da barra da conta" />
+    <button id="addAccountBtn" type="button">+ Adicionar</button>
+  </div>
+
+  <hr />
+
+  <div class="field">
+    <label for="pollSelect">Atualização automática</label>
+    <select id="pollSelect">
+      <option value="60">A cada 1 minuto</option>
+      <option value="120">A cada 2 minutos</option>
+      <option value="300">A cada 5 minutos</option>
+      <option value="600">A cada 10 minutos</option>
+    </select>
+  </div>
+
+  <script>
+    let websocket = null;
+    let uuid = "";
+    let actionUUID = "com.haistss.agy-deck.quota";
+    let settings = {};
+    let editingAccountId = null;
+    let choosingMethodForId = null;
+    let state = {
+      runtime: { distro: "agy-deck", installed: false, installing: false, stage: null, version: null, error: null },
+      pollIntervalSec: 120,
+      accounts: [],
+      snapshots: {},
+      activeLogin: null
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function send(msg) {
+      if (websocket && websocket.readyState === WebSocket.OPEN) {
+        websocket.send(JSON.stringify(msg));
+      }
+    }
+
+    function sendToPlugin(payload) {
+      send({ event: "sendToPlugin", action: actionUUID, context: uuid, payload });
+    }
+
+    function saveSettings() {
+      settings = {
+        accountId: $("accountSelect").value,
+        groupSelector: $("groupSelect").value,
+        bucketSelector: $("bucketSelect").value,
+        customTitle: $("customTitle").value.trim()
+      };
+      send({ event: "setSettings", context: uuid, payload: settings });
+    }
+
+    function renderRuntime() {
+      const rt = state.runtime || {};
+      const statusEl = $("runtimeStatus");
+      const subEl = $("runtimeSub");
+      const btn = $("installRuntimeBtn");
+
+      if (rt.installing) {
+        statusEl.innerHTML = `<span class="dot info"></span>Provisionando WSL2 (${rt.distro || "agy-deck"})...`;
+        subEl.textContent = rt.stage || "Aguarde...";
+        btn.style.display = "none";
+      } else if (rt.installed) {
+        const ver = rt.version ? `agy v${rt.version}` : "pronto";
+        statusEl.innerHTML = `<span class="dot ok"></span>WSL2 ${rt.distro || "agy-deck"} (${ver})`;
+        subEl.textContent = "Cofre DPAPI + tmpfs (zero disco no WSL)";
+        btn.style.display = "none";
+      } else {
+        statusEl.innerHTML = '<span class="dot warn"></span>Runtime WSL2 precisa instalar/atualizar';
+        subEl.textContent = rt.error || "Clique para configurar tmpfs + login na UI";
+        btn.style.display = "inline-block";
+      }
+    }
+
+    function renderSelectors() {
+      const accounts = state.accounts || [];
+      const accSel = $("accountSelect");
+      const selectedAccId = settings.accountId || (accounts[0] && accounts[0].id) || "";
+
+      if (accounts.length === 0) {
+        accSel.innerHTML = `<option value="">Nenhuma conta criada ainda</option>`;
+      } else {
+        accSel.innerHTML = accounts
+          .map((a) => `<option value="${a.id}" ${a.id === selectedAccId ? "selected" : ""}>${a.label}</option>`)
+          .join("");
+      }
+
+      const snap = state.snapshots?.[selectedAccId];
+      const groups = snap?.groups || [];
+      const grpSel = $("groupSelect");
+      const selectedGrp = settings.groupSelector ?? "";
+
+      let grpOptions = `<option value="" ${selectedGrp === "" ? "selected" : ""}>Automático (1º grupo)</option>`;
+      groups.forEach((g) => {
+        const sel = selectedGrp === g.name ? "selected" : "";
+        grpOptions += `<option value="${g.name}" ${sel}>${g.name}</option>`;
+      });
+      if (selectedGrp && !groups.some((g) => g.name === selectedGrp)) {
+        grpOptions += `<option value="${selectedGrp}" selected>${selectedGrp}</option>`;
+      }
+      grpSel.innerHTML = grpOptions;
+
+      const activeGroup = groups.find((g) => g.name === selectedGrp) || groups[0];
+      const buckets = activeGroup?.buckets || [];
+      const bktSel = $("bucketSelect");
+      const selectedBkt = settings.bucketSelector ?? "";
+
+      let bktOptions = `<option value="" ${selectedBkt === "" ? "selected" : ""}>Automático (1ª janela)</option>`;
+      buckets.forEach((b) => {
+        const sel = selectedBkt === b.id ? "selected" : "";
+        bktOptions += `<option value="${b.id}" ${sel}>${b.name} (${b.remainingPercent}%)</option>`;
+      });
+      if (selectedBkt && !buckets.some((b) => b.id === selectedBkt)) {
+        bktOptions += `<option value="${selectedBkt}" selected>${selectedBkt}</option>`;
+      }
+      bktSel.innerHTML = bktOptions;
+
+      $("pollSelect").value = String(state.pollIntervalSec || 120);
+    }
+
+    function renderAccountList() {
+      const listEl = $("accountList");
+      listEl.innerHTML = "";
+
+      const accounts = state.accounts || [];
+      if (accounts.length === 0) {
+        listEl.innerHTML = `<div class="account-meta" style="padding:6px 2px;">Nenhuma conta adicionada ainda. Crie a primeira abaixo.</div>`;
+        return;
+      }
+
+      const activeLogin = state.activeLogin;
+
+      for (const acc of accounts) {
+        const snap = state.snapshots?.[acc.id];
+        const isActiveLogin = activeLogin && activeLogin.accountId === acc.id;
+
+        const card = document.createElement("div");
+        card.className = "account-card";
+
+        if (editingAccountId === acc.id) {
+          card.innerHTML = `
+            <div class="account-row">
+              <input type="text" data-edit-label="${acc.id}" value="${acc.label}" style="flex:1;min-width:0;" />
+              <input type="color" data-edit-color="${acc.id}" value="${acc.color}" />
+              <div class="account-actions">
+                <button type="button" data-save="${acc.id}">Salvar</button>
+                <button type="button" class="secondary" data-cancel-edit="${acc.id}">×</button>
+              </div>
+            </div>
+          `;
+          listEl.appendChild(card);
+          continue;
+        }
+
+        let badge = "Aguardando...";
+        let dotClass = "warn";
+        if (isActiveLogin) {
+          badge = activeLogin.step === "verifying" ? "Validando e salvando no cofre..." : "Login em andamento...";
+          dotClass = "info";
+        } else if (snap?.status === "ok") {
+          const allBuckets = snap.groups.flatMap((g) => g.buckets);
+          const minPct = allBuckets.length ? Math.min(...allBuckets.map((b) => b.remainingPercent)) : 0;
+          badge = `Conectado · min ${minPct}%`;
+          dotClass = "ok";
+        } else if (snap?.status === "loading") {
+          badge = "Sincronizando cotas...";
+          dotClass = "info";
+        } else if (snap?.status === "auth_required") {
+          badge = "Precisa conectar";
+          dotClass = "info";
+        } else if (snap?.status === "runtime_missing") {
+          badge = "Atualize o runtime WSL";
+          dotClass = "warn";
+        } else if (snap?.status === "error") {
+          badge = "Erro ao consultar";
+          dotClass = "err";
+        }
+
+        let loginPanelHtml = "";
+        if (choosingMethodForId === acc.id && !isActiveLogin) {
+          loginPanelHtml = `
+            <div class="login-panel">
+              <div class="account-meta">Escolha o método de login (sem terminal):</div>
+              <div class="login-row">
+                <button type="button" data-start-login="${acc.id}" data-method="google">Google</button>
+                <button type="button" class="secondary" data-start-login="${acc.id}" data-method="sso">Enterprise SSO</button>
+                <button type="button" class="secondary" data-close-method="${acc.id}">Cancelar</button>
+              </div>
+            </div>
+          `;
+        } else if (isActiveLogin) {
+          if (activeLogin.step === "starting") {
+            loginPanelHtml = `
+              <div class="login-panel">
+                <div class="login-row" style="justify-content:space-between;">
+                  <span class="account-meta">Gerando link oficial de login...</span>
+                  <button type="button" class="secondary" data-cancel-login="${acc.id}">Cancelar</button>
+                </div>
+              </div>
+            `;
+          } else if (activeLogin.step === "awaiting_code") {
+            loginPanelHtml = `
+              <div class="login-panel">
+                <div class="account-meta">1. Faça login no navegador que abriu e copie o código.<br/>2. Cole o código abaixo:</div>
+                <div class="login-row">
+                  <input type="text" data-code-input="${acc.id}" placeholder="Cole o código de autorização..." />
+                </div>
+                <div class="login-row">
+                  <button type="button" data-submit-code="${acc.id}">Confirmar</button>
+                  ${activeLogin.authUrl ? `<button type="button" class="secondary" data-open-url="${activeLogin.authUrl}">Abrir link</button>` : ""}
+                  <button type="button" class="secondary" data-cancel-login="${acc.id}">Cancelar</button>
+                </div>
+              </div>
+            `;
+          } else if (activeLogin.step === "verifying") {
+            loginPanelHtml = `
+              <div class="login-panel">
+                <div class="account-meta">Validando código e salvando no cofre Windows (DPAPI)...</div>
+              </div>
+            `;
+          } else if (activeLogin.step === "error") {
+            loginPanelHtml = `
+              <div class="login-panel">
+                <div class="login-err">${activeLogin.error || "Erro ao autenticar."}</div>
+                <div class="login-row">
+                  <button type="button" data-start-login="${acc.id}" data-method="${activeLogin.method || "google"}">Tentar novamente</button>
+                  <button type="button" class="secondary" data-cancel-login="${acc.id}">Fechar</button>
+                </div>
+              </div>
+            `;
+          }
+        }
+
+        card.innerHTML = `
+          <div class="account-row">
+            <div class="account-info">
+              <span class="dot ${dotClass}" style="box-shadow:0 0 0 2px ${acc.color}"></span>
+              <div>
+                <div class="account-name">${acc.label}</div>
+                <div class="account-meta">${badge}</div>
+              </div>
+            </div>
+            <div class="account-actions">
+              <button type="button" data-choose-login="${acc.id}" ${isActiveLogin ? "disabled" : ""}>${snap?.status === "ok" ? "Relogar" : "Conectar"}</button>
+              <button type="button" class="secondary" data-edit="${acc.id}" title="Editar nome e cor">✎</button>
+              <button type="button" class="secondary" data-refresh="${acc.id}" title="Atualizar agora">↻</button>
+              <button type="button" class="danger" data-remove="${acc.id}" title="Remover conta">×</button>
+            </div>
+          </div>
+          ${loginPanelHtml}
+        `;
+        listEl.appendChild(card);
+      }
+
+      listEl.querySelectorAll("[data-choose-login]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          choosingMethodForId = btn.dataset.chooseLogin;
+          renderAccountList();
+        });
+      });
+      listEl.querySelectorAll("[data-close-method]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          choosingMethodForId = null;
+          renderAccountList();
+        });
+      });
+      listEl.querySelectorAll("[data-start-login]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          choosingMethodForId = null;
+          sendToPlugin({ action: "loginAccount", accountId: btn.dataset.startLogin, method: btn.dataset.method });
+        });
+      });
+      listEl.querySelectorAll("[data-submit-code]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.submitCode;
+          const input = listEl.querySelector(`[data-code-input="${id}"]`);
+          const code = input ? input.value.trim() : "";
+          if (code) {
+            sendToPlugin({ action: "submitAuthCode", accountId: id, code });
+          }
+        });
+      });
+      listEl.querySelectorAll("[data-open-url]").forEach((btn) => {
+        btn.addEventListener("click", () => sendToPlugin({ action: "openUrl", url: btn.dataset.openUrl }));
+      });
+      listEl.querySelectorAll("[data-cancel-login]").forEach((btn) => {
+        btn.addEventListener("click", () => sendToPlugin({ action: "cancelLogin", accountId: btn.dataset.cancelLogin }));
+      });
+      listEl.querySelectorAll("[data-edit]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          editingAccountId = btn.dataset.edit;
+          renderAccountList();
+        });
+      });
+      listEl.querySelectorAll("[data-save]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.save;
+          const labelInput = listEl.querySelector(`[data-edit-label="${id}"]`);
+          const colorInput = listEl.querySelector(`[data-edit-color="${id}"]`);
+          const label = labelInput ? labelInput.value.trim() : "";
+          const color = colorInput ? colorInput.value : undefined;
+          if (label) {
+            sendToPlugin({ action: "updateAccount", accountId: id, label, color });
+          }
+          editingAccountId = null;
+        });
+      });
+      listEl.querySelectorAll("[data-cancel-edit]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          editingAccountId = null;
+          renderAccountList();
+        });
+      });
+      listEl.querySelectorAll("[data-refresh]").forEach((btn) => {
+        btn.addEventListener("click", () => sendToPlugin({ action: "refreshAccount", accountId: btn.dataset.refresh }));
+      });
+      listEl.querySelectorAll("[data-remove]").forEach((btn) => {
+        btn.addEventListener("click", () => sendToPlugin({ action: "removeAccount", accountId: btn.dataset.remove, purge: true }));
+      });
+    }
+
+    function renderAll() {
+      renderRuntime();
+      renderSelectors();
+      renderAccountList();
+    }
+
+    $("installRuntimeBtn").addEventListener("click", () => sendToPlugin({ action: "installRuntime" }));
+    $("accountSelect").addEventListener("change", () => { saveSettings(); renderSelectors(); });
+    $("groupSelect").addEventListener("change", () => { saveSettings(); renderSelectors(); });
+    $("bucketSelect").addEventListener("change", saveSettings);
+    $("customTitle").addEventListener("change", saveSettings);
+    $("pollSelect").addEventListener("change", () => {
+      sendToPlugin({ action: "setPollInterval", pollIntervalSec: Number($("pollSelect").value) });
+    });
+
+    $("addAccountBtn").addEventListener("click", () => {
+      const label = $("newAccountName").value.trim();
+      if (!label) return;
+      const color = $("newAccountColor").value;
+      sendToPlugin({ action: "addAccount", label, color });
+      $("newAccountName").value = "";
+    });
+
+    window.connectElgatoStreamDeckSocket = function (inPort, inPropertyInspectorUUID, inRegisterEvent, _inInfo, inActionInfo) {
+      uuid = inPropertyInspectorUUID;
+      const actionInfo = JSON.parse(inActionInfo);
+      actionUUID = actionInfo.action || actionUUID;
+      settings = actionInfo.payload?.settings || {};
+      $("customTitle").value = settings.customTitle || "";
+
+      websocket = new WebSocket("ws://127.0.0.1:" + inPort);
+      websocket.onopen = () => {
+        send({ event: inRegisterEvent, uuid });
+        sendToPlugin({ action: "getState" });
+      };
+      websocket.onmessage = (evt) => {
+        const msg = JSON.parse(evt.data);
+        if (msg.event === "sendToPropertyInspector" && msg.payload?.event === "state") {
+          state = msg.payload;
+          renderAll();
+        }
+      };
+    };
+  </script>
+</body>
+</html>

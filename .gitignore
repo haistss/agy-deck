@@ -1,0 +1,9 @@
+node_modules/
+dist/
+preview/
+accounts.json
+com.haistss.agy-deck.sdPlugin/bin/
+com.haistss.agy-deck.sdPlugin/runtime/
+com.haistss.agy-deck.sdPlugin/logs/
+*.streamDeckPlugin
+.DS_Store

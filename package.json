@@ -1,0 +1,26 @@
+{
+  "name": "agy-deck",
+  "version": "0.1.0",
+  "description": "Elgato Stream Deck plugin with dedicated lightweight WSL2 distro (agy-deck) and native Linux namespace isolation (mount, PID, UTS, IPC) for multi-account Antigravity quotas on Stream Deck XL (32 keys).",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup:wsl": "bun run src/cli/cli.ts setup-wsl",
+    "agy-deck": "bun run src/cli/cli.ts",
+    "doctor": "bun run src/cli/cli.ts doctor",
+    "build": "bun build src/plugin.ts --target=node --format=esm --outfile=com.haistss.agy-deck.sdPlugin/bin/plugin.js",
+    "pack": "bun run build && bun run scripts/pack.ts",
+    "watch": "bun build src/plugin.ts --target=node --format=esm --watch --outfile=com.haistss.agy-deck.sdPlugin/bin/plugin.js",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test",
+    "preview": "bun run src/cli/preview.ts",
+    "link": "streamdeck link com.haistss.agy-deck.sdPlugin"
+  },
+  "dependencies": {
+    "@elgato/streamdeck": "^3.0.8"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0"
+  }
+}
