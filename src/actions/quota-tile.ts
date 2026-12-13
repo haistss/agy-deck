@@ -48,20 +48,27 @@ export class QuotaTileAction extends SingletonAction<QuotaTileSettings> {
     }
     streamDeck.logger.info(`Manual refresh triggered for account=${account.id}`);
     this.animator.cancel(ev.action.id);
+    const prevSnap = this.store.getSnapshot(account.id);
+    const prevSel = prevSnap
+      ? selectGroupAndBucket(prevSnap.groups, ev.payload.settings.groupSelector, ev.payload.settings.bucketSelector)
+      : null;
+
+    // Discreet sync indicator keeping current numbers visible
     await ev.action.setImage(
       svgToDataUri(
         renderQuotaTileSvg({
           account,
-          snapshot: { accountId: account.id, fetchedAt: Date.now(), status: "loading", groups: [] },
-          customTitle: ev.payload.settings.customTitle
+          group: prevSel?.group,
+          bucket: prevSel?.bucket,
+          snapshot: prevSnap ?? { accountId: account.id, fetchedAt: Date.now(), status: "loading", groups: [] },
+          customTitle: ev.payload.settings.customTitle,
+          syncing: true
         })
       )
     );
     const snap = await this.store.refreshAccount(account.id);
     await this.renderAction(ev.action, ev.payload.settings);
-    if (snap?.status === "ok") {
-      await ev.action.showOk();
-    } else {
+    if (snap && snap.status !== "ok") {
       await ev.action.showAlert();
     }
   }

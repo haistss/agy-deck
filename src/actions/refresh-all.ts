@@ -27,17 +27,14 @@ export class RefreshAllAction extends SingletonAction {
         renderRefreshAllSvg({
           totalAccounts: this.store.getSettings().accounts.length,
           errorCount: 0,
-          lastUpdatedMs: undefined
+          syncing: true
         })
       )
     );
     const snaps = await this.store.refreshAll();
     await this.renderAction(ev.action);
-    const hasErr = snaps.some((s) => s.status !== "ok");
-    if (hasErr) {
+    if (snaps.some((s) => s.status !== "ok")) {
       await ev.action.showAlert();
-    } else {
-      await ev.action.showOk();
     }
   }
 

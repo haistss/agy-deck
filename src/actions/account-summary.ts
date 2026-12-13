@@ -47,19 +47,19 @@ export class AccountSummaryAction extends SingletonAction<SummarySettings> {
     }
     streamDeck.logger.info(`Account summary refresh triggered for account=${account.id}`);
     this.animator.cancel(ev.action.id);
+    const prevSnap = this.store.getSnapshot(account.id);
     await ev.action.setImage(
       svgToDataUri(
         renderAccountSummarySvg({
           account,
-          snapshot: { accountId: account.id, fetchedAt: Date.now(), status: "loading", groups: [] }
+          snapshot: prevSnap ?? { accountId: account.id, fetchedAt: Date.now(), status: "loading", groups: [] },
+          syncing: true
         })
       )
     );
     const snap = await this.store.refreshAccount(account.id);
     await this.renderAction(ev.action, ev.payload.settings);
-    if (snap?.status === "ok") {
-      await ev.action.showOk();
-    } else {
+    if (snap && snap.status !== "ok") {
       await ev.action.showAlert();
     }
   }

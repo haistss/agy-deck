@@ -26,9 +26,10 @@ export function renderQuotaTileSvg(params: {
   bucket?: AgyBucket;
   snapshot?: AgyUsageSnapshot;
   customTitle?: string;
+  syncing?: boolean;
   nowMs?: number;
 }): string {
-  const { account, group, bucket, snapshot, customTitle, nowMs } = params;
+  const { account, group, bucket, snapshot, customTitle, syncing, nowMs } = params;
 
   if (!account) {
     return `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">
@@ -90,16 +91,17 @@ export function renderQuotaTileSvg(params: {
   const barWidth = Math.max(4, Math.round(112 * bucket.remainingFraction));
   const win = formatWindowShort(bucket.window);
   const groupTag = escapeXml(`${group.shortName} · ${win}`.slice(0, 16));
-  const countdown = escapeXml(formatResetCountdown(bucket.resetTime, nowMs));
+  const countdown = syncing ? "..." : escapeXml(formatResetCountdown(bucket.resetTime, nowMs));
+  const syncDot = syncing ? `\n  <circle cx="128" cy="18" r="4" fill="#38bdf8"/>` : "";
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">
-  <rect width="144" height="144" rx="18" fill="#0b1120"/>
+  <rect width="144" height="144" rx="18" fill="#0b1120"/>${syncDot}
   <text x="72" y="26" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="700" letter-spacing="0.6" fill="#cbd5e1">${label}</text>
   <text x="72" y="68" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="38" font-weight="800" fill="${barColor}">${pct}%</text>
   <rect x="16" y="80" width="112" height="10" rx="5" fill="#1e293b"/>
   <rect x="16" y="80" width="${barWidth}" height="10" rx="5" fill="${barColor}"/>
   <text x="72" y="106" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#e2e8f0">${groupTag}</text>
-  <text x="72" y="124" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" fill="#94a3b8">↻ ${countdown}</text>
+  <text x="72" y="124" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" fill="${syncing ? "#38bdf8" : "#94a3b8"}">↻ ${countdown}</text>
   <rect x="0" y="134" width="144" height="10" fill="${escapeXml(accent)}"/>
 </svg>`;
 }
@@ -108,8 +110,9 @@ export function renderAccountSummarySvg(params: {
   account?: AccountConfig;
   snapshot?: AgyUsageSnapshot;
   overrideMinPct?: number;
+  syncing?: boolean;
 }): string {
-  const { account, snapshot, overrideMinPct } = params;
+  const { account, snapshot, overrideMinPct, syncing } = params;
 
   if (!account) {
     return `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">
@@ -172,13 +175,15 @@ export function renderAccountSummarySvg(params: {
   const minPct = typeof overrideMinPct === "number" ? Math.round(overrideMinPct) : Math.round(minFraction * 100);
   const color = statusColor(minFraction);
 
+  const syncDot = syncing ? `\n  <circle cx="128" cy="18" r="4" fill="#38bdf8"/>` : "";
+
   return `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">
-  <rect width="144" height="144" rx="18" fill="#0b1120"/>
+  <rect width="144" height="144" rx="18" fill="#0b1120"/>${syncDot}
   <rect x="0" y="0" width="12" height="144" fill="${escapeXml(accent)}"/>
   <text x="78" y="34" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" font-weight="700" fill="${escapeXml(accent)}">ANTIGRAVITY</text>
   <text x="78" y="60" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="17" font-weight="800" fill="#f8fafc">${label}</text>
   <text x="78" y="102" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="30" font-weight="800" fill="${color}">min ${minPct}%</text>
-  <text x="78" y="128" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" fill="#94a3b8">${snapshot.groups.length} grp · ${allBuckets.length} bkt</text>
+  <text x="78" y="128" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" fill="${syncing ? "#38bdf8" : "#94a3b8"}">${syncing ? "↻ ..." : `${snapshot.groups.length} grp · ${allBuckets.length} bkt`}</text>
 </svg>`;
 }
 
@@ -186,14 +191,16 @@ export function renderRefreshAllSvg(params: {
   totalAccounts: number;
   errorCount: number;
   lastUpdatedMs?: number;
+  syncing?: boolean;
 }): string {
-  const { totalAccounts, errorCount, lastUpdatedMs } = params;
-  const timeText = lastUpdatedMs ? new Date(lastUpdatedMs).toTimeString().slice(0, 5) : "--:--";
-  const badgeColor = errorCount > 0 ? "#ef4444" : "#22c55e";
-  const statusText = errorCount > 0 ? `${errorCount} err` : `${totalAccounts} ok`;
+  const { totalAccounts, errorCount, lastUpdatedMs, syncing } = params;
+  const timeText = syncing ? "..." : lastUpdatedMs ? new Date(lastUpdatedMs).toTimeString().slice(0, 5) : "--:--";
+  const badgeColor = syncing ? "#38bdf8" : errorCount > 0 ? "#ef4444" : "#22c55e";
+  const statusText = syncing ? "sync" : errorCount > 0 ? `${errorCount} err` : `${totalAccounts} ok`;
+  const syncDot = syncing ? `\n  <circle cx="128" cy="18" r="4" fill="#38bdf8"/>` : "";
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">
-  <rect width="144" height="144" rx="18" fill="#0f172a"/>
+  <rect width="144" height="144" rx="18" fill="#0f172a"/>${syncDot}
   <text x="72" y="36" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="700" fill="#38bdf8">AGY DECK</text>
   <text x="72" y="76" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="26" font-weight="800" fill="#f8fafc">↻ SYNC</text>
   <text x="72" y="106" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="700" fill="${badgeColor}">${escapeXml(statusText)}</text>
