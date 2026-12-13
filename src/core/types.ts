@@ -44,6 +44,8 @@ export type QuotaTileSettings = {
   bucketSelector?: string;
   /** Optional override title on the tile */
   customTitle?: string;
+  /** Hide model group label and emphasize reset countdown */
+  hideModel?: boolean;
 };
 
 export type SummarySettings = {

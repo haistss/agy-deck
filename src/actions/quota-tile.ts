@@ -62,6 +62,7 @@ export class QuotaTileAction extends SingletonAction<QuotaTileSettings> {
           bucket: prevSel?.bucket,
           snapshot: prevSnap ?? { accountId: account.id, fetchedAt: Date.now(), status: "loading", groups: [] },
           customTitle: ev.payload.settings.customTitle,
+          hideModel: ev.payload.settings.hideModel,
           syncing: true
         })
       )
@@ -108,7 +109,8 @@ export class QuotaTileAction extends SingletonAction<QuotaTileSettings> {
         group,
         bucket: { ...bucket, remainingPercent: pct, remainingFraction: pct / 100 },
         snapshot,
-        customTitle: settings.customTitle
+        customTitle: settings.customTitle,
+        hideModel: settings.hideModel
       });
       await act.setImage(svgToDataUri(svg));
     });

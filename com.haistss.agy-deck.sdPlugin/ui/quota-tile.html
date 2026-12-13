@@ -150,6 +150,11 @@
     <input id="customTitle" type="text" placeholder="Usa o nome da conta se vazio" />
   </div>
 
+  <div class="field" style="display:flex;align-items:center;gap:6px;">
+    <input id="hideModel" type="checkbox" style="width:auto;margin:0;cursor:pointer;" />
+    <label for="hideModel" style="margin:0;cursor:pointer;color:#e5e7eb;font-weight:500;">Ocultar nome do modelo (destacar tempo)</label>
+  </div>
+
   <hr />
 
   <div class="section-title">Contas Isoladas (Cofre Windows + RAM)</div>
@@ -205,7 +210,8 @@
         accountId: $("accountSelect").value,
         groupSelector: $("groupSelect").value,
         bucketSelector: $("bucketSelect").value,
-        customTitle: $("customTitle").value.trim()
+        customTitle: $("customTitle").value.trim(),
+        hideModel: $("hideModel").checked
       };
       send({ event: "setSettings", context: uuid, payload: settings });
     }
@@ -490,6 +496,7 @@
     $("groupSelect").addEventListener("change", () => { saveSettings(); renderSelectors(); });
     $("bucketSelect").addEventListener("change", saveSettings);
     $("customTitle").addEventListener("change", saveSettings);
+    $("hideModel").addEventListener("change", saveSettings);
     $("pollSelect").addEventListener("change", () => {
       sendToPlugin({ action: "setPollInterval", pollIntervalSec: Number($("pollSelect").value) });
     });
@@ -508,6 +515,7 @@
       actionUUID = actionInfo.action || actionUUID;
       settings = actionInfo.payload?.settings || {};
       $("customTitle").value = settings.customTitle || "";
+      $("hideModel").checked = Boolean(settings.hideModel);
 
       websocket = new WebSocket("ws://127.0.0.1:" + inPort);
       websocket.onopen = () => {
