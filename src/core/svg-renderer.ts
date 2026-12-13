@@ -21,9 +21,9 @@ export function svgToDataUri(svg: string): string {
 }
 
 const RELOAD_ICON_SVG = `
-  <g transform="translate(116 10)" stroke="#38bdf8" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M15 8a7 7 0 1 1-2.05-4.95"/>
-    <polyline points="15 2.5 15 6.5 11 6.5"/>
+  <g transform="translate(116 8)" stroke="#38bdf8" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M14.6 14.6a6.5 6.5 0 1 1 0-9.2"/>
+    <polyline points="14.6 1.8 14.6 5.6 10.8 5.6"/>
   </g>`;
 
 export function renderQuotaTileSvg(params: {
