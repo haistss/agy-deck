@@ -107,7 +107,7 @@ exec unshare --mount --pid --fork --mount-proc --uts --ipc -- \\
 `;
 
 export const AGY_LOGIN_PTY_SCRIPT = `#!/usr/bin/env python3
-# agy-login-pty v8
+# agy-login-pty v9
 import base64
 import fcntl
 import io
@@ -149,7 +149,14 @@ def extract_full_auth_url(buffer):
 
     raw_block = head[start:].strip().split("\\n\\n")[0]
     url = "".join(raw_block.split())
-    if "accounts.google.com" in url or "oauth" in url or "login" in url or "sso" in url:
+    if (
+        "accounts.google.com" in url
+        or "auth.cloud.google" in url
+        or "authorize" in url
+        or "oauth" in url
+        or "login" in url
+        or "sso" in url
+    ):
         return url
     return None
 
@@ -208,9 +215,23 @@ def run_login(method):
     buffer = ""
     post_code_buf = ""
     method_sent = False
+    sso_prompt_seen = False
+    sso_prompt_emitted = False
+    sso_url_sent = False
+    pending_sso_url = None
     url_sent = False
     code_submitted_at = None
     start_time = time.time()
+    url_wait_start = start_time
+
+    def send_sso_url(sso_url):
+        nonlocal buffer, sso_url_sent, url_wait_start
+        buffer = ""
+        os.write(master, b"\\x1b[200~" + sso_url.encode("utf-8") + b"\\x1b[201~")
+        time.sleep(0.3)
+        os.write(master, b"\\r")
+        sso_url_sent = True
+        url_wait_start = time.time()
 
     try:
         while True:
@@ -234,10 +255,22 @@ def run_login(method):
                     post_code_buf = (post_code_buf + text)[-8000:]
 
                 if not method_sent and "Select login method" in buffer:
+                    buffer = ""
                     os.write(master, b"\\x1b[B\\r" if method == "sso" else b"\\r")
                     method_sent = True
+                    url_wait_start = time.time()
 
-                if method_sent and not url_sent:
+                if method == "sso" and method_sent and not sso_url_sent:
+                    if not sso_prompt_seen and "Workforce Identity Federation URL" in buffer:
+                        sso_prompt_seen = True
+                        if pending_sso_url:
+                            send_sso_url(pending_sso_url)
+                        elif not sso_prompt_emitted:
+                            emit({"event": "awaiting_sso_url"})
+                            sso_prompt_emitted = True
+
+                ready_for_auth_url = method_sent and (method != "sso" or sso_url_sent)
+                if ready_for_auth_url and not url_sent:
                     url = extract_full_auth_url(buffer)
                     if url:
                         emit({"event": "auth_url", "url": url})
@@ -258,6 +291,13 @@ def run_login(method):
                 if cmd.get("action") == "cancel":
                     emit({"event": "cancelled"})
                     break
+                if cmd.get("action") == "sso_url":
+                    sso_url = str(cmd.get("url", "")).strip()
+                    if sso_url and not sso_url_sent:
+                        if sso_prompt_seen:
+                            send_sso_url(sso_url)
+                        else:
+                            pending_sso_url = sso_url
                 if cmd.get("action") == "code":
                     code = str(cmd.get("code", "")).strip()
                     if code:
@@ -269,8 +309,10 @@ def run_login(method):
                         emit({"event": "verifying"})
 
             if not method_sent and (time.time() - start_time) > 4.0:
+                buffer = ""
                 os.write(master, b"\\x1b[B\\r" if method == "sso" else b"\\r")
                 method_sent = True
+                url_wait_start = time.time()
 
             if code_submitted_at is not None:
                 err_match = ERR_RE.search(post_code_buf)
@@ -302,7 +344,8 @@ def run_login(method):
                     emit({"event": "error", "message": f"Timeout: {snippet[:120]}"})
                     break
 
-            if not url_sent and (time.time() - start_time) > 25.0:
+            waiting_for_user_sso_url = method == "sso" and sso_prompt_emitted and not sso_url_sent
+            if not url_sent and not waiting_for_user_sso_url and (time.time() - url_wait_start) > 25.0:
                 emit({"event": "error", "message": "Não foi possível obter a URL de login do agy."})
                 break
     finally:
@@ -421,7 +464,7 @@ export async function isWslRuntimeReady(forceCheck = false): Promise<{ ready: bo
           "--",
           "sh",
           "-c",
-          `grep -q "agy-isolate v3" ${ISOLATOR_PATH} 2>/dev/null && grep -q "agy-login-pty v8" ${LOGIN_PTY_PATH} 2>/dev/null && test -x ${LOGIN_ISOLATOR_PATH} && python3 -c "import pty,json,tarfile" >/dev/null 2>&1`
+          `grep -q "agy-isolate v3" ${ISOLATOR_PATH} 2>/dev/null && grep -q "agy-login-pty v9" ${LOGIN_PTY_PATH} 2>/dev/null && test -x ${LOGIN_ISOLATOR_PATH} && python3 -c "import pty,json,tarfile" >/dev/null 2>&1`
         ],
         { timeout: 10_000, windowsHide: true }
       );
@@ -625,11 +668,13 @@ export async function runIsolatedUsageRaw(
 }
 
 export interface HeadlessLoginSession {
+  submitSsoUrl: (url: string) => void;
   submitCode: (code: string) => void;
   cancel: () => void;
 }
 
 export interface HeadlessLoginCallbacks {
+  onAwaitingSsoUrl?: () => void;
   onAuthUrl: (url: string) => void;
   onVerifying: () => void;
   onDone: () => void;
@@ -640,7 +685,8 @@ export interface HeadlessLoginCallbacks {
 export function startHeadlessLoginSession(
   accountId: string,
   method: "google" | "sso",
-  callbacks: HeadlessLoginCallbacks
+  callbacks: HeadlessLoginCallbacks,
+  ssoUrl?: string
 ): HeadlessLoginSession {
   const safeId = validateAccountId(accountId);
   const program = process.platform === "win32" ? "wsl.exe" : LOGIN_ISOLATOR_PATH;
@@ -683,7 +729,9 @@ export function startHeadlessLoginSession(
         continue;
       }
 
-      if (msg.event === "auth_url" && msg.url) {
+      if (msg.event === "awaiting_sso_url") {
+        callbacks.onAwaitingSsoUrl?.();
+      } else if (msg.event === "auth_url" && msg.url) {
         callbacks.onAuthUrl(msg.url);
       } else if (msg.event === "verifying") {
         callbacks.onVerifying();
@@ -712,7 +760,18 @@ export function startHeadlessLoginSession(
     }
   });
 
+  const trimmedSsoUrl = ssoUrl?.trim();
+  if (method === "sso" && trimmedSsoUrl && child.stdin.writable) {
+    child.stdin.write(`${JSON.stringify({ action: "sso_url", url: trimmedSsoUrl })}\n`);
+  }
+
   return {
+    submitSsoUrl(url: string) {
+      const cleaned = url.trim();
+      if (cleaned && child.stdin.writable) {
+        child.stdin.write(`${JSON.stringify({ action: "sso_url", url: cleaned })}\n`);
+      }
+    },
     submitCode(code: string) {
       if (child.stdin.writable) {
         child.stdin.write(`${JSON.stringify({ action: "code", code: code.trim() })}\n`);

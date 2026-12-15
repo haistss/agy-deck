@@ -33,7 +33,7 @@ export class RefreshAllAction extends SingletonAction {
     );
     const snaps = await this.store.refreshAll();
     await this.renderAction(ev.action);
-    if (snaps.some((s) => s.status !== "ok")) {
+    if (snaps.some((s) => s.status !== "ok" && s.status !== "no_quota")) {
       await ev.action.showAlert();
     }
   }

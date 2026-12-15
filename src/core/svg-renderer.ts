@@ -78,6 +78,17 @@ export function renderQuotaTileSvg(params: {
 </svg>`;
   }
 
+  if (snapshot.status === "no_quota") {
+    const syncBadge = syncing ? RELOAD_ICON_SVG : "";
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">
+  <rect width="144" height="144" rx="18" fill="#0b1120"/>${syncBadge}
+  <text x="72" y="28" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="700" fill="#cbd5e1">${label}</text>
+  <text x="72" y="78" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="44" font-weight="800" fill="#38bdf8">∞</text>
+  <text x="72" y="114" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" font-weight="600" fill="#94a3b8">enterprise</text>
+  <rect x="0" y="134" width="144" height="10" fill="${escapeXml(accent)}"/>
+</svg>`;
+  }
+
   if (snapshot.status === "error" || !group || !bucket) {
     const reason = snapshot.status === "error" ? "ERR" : "N/A";
     const sub = snapshot.status === "error" ? "tap retry" : "no bucket";
@@ -160,6 +171,18 @@ export function renderAccountSummarySvg(params: {
   <text x="78" y="54" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="16" font-weight="800" fill="#bae6fd">${label}</text>
   <text x="78" y="88" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="24" font-weight="800" fill="#38bdf8">LOGIN</text>
   <text x="78" y="116" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" fill="#94a3b8">conectar na UI</text>
+</svg>`;
+  }
+
+  if (snapshot.status === "no_quota") {
+    const syncBadge = syncing ? RELOAD_ICON_SVG : "";
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">
+  <rect width="144" height="144" rx="18" fill="#0b1120"/>${syncBadge}
+  <rect x="0" y="0" width="12" height="144" fill="${escapeXml(accent)}"/>
+  <text x="78" y="34" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" font-weight="700" fill="${escapeXml(accent)}">ENTERPRISE</text>
+  <text x="78" y="60" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="17" font-weight="800" fill="#f8fafc">${label}</text>
+  <text x="78" y="102" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="38" font-weight="800" fill="#38bdf8">∞</text>
+  <text x="78" y="128" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" fill="#94a3b8">sem limite</text>
 </svg>`;
   }
 

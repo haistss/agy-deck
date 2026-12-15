@@ -17,7 +17,8 @@ export type UiCommand =
   | { action: "addAccount"; label: string; color?: string; id?: string }
   | { action: "updateAccount"; accountId: string; label: string; color?: string }
   | { action: "removeAccount"; accountId: string; purge?: boolean }
-  | { action: "loginAccount"; accountId: string; method?: "google" | "sso" }
+  | { action: "loginAccount"; accountId: string; method?: "google" | "sso"; ssoUrl?: string }
+  | { action: "submitSsoUrl"; accountId: string; url: string }
   | { action: "submitAuthCode"; accountId: string; code: string }
   | { action: "cancelLogin"; accountId: string }
   | { action: "openUrl"; url: string }
@@ -28,10 +29,21 @@ export type UiCommand =
 export type ActiveLoginState = {
   accountId: string;
   method: "google" | "sso";
-  step: "starting" | "awaiting_code" | "verifying" | "error";
+  step: "starting" | "awaiting_sso_url" | "awaiting_code" | "verifying" | "error";
   authUrl: string | null;
   error: string | null;
 };
+
+function normalizeSsoProvider(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  const noQuery = trimmed.split(/[?#]/)[0] ?? trimmed;
+  const idx = noQuery.indexOf("locations/");
+  if (idx !== -1) {
+    return noQuery.slice(idx).replace(/\/+$/, "");
+  }
+  return noQuery.replace(/\/+$/, "");
+}
 
 function slugifyAccountId(raw: string): string {
   const base = raw
@@ -227,6 +239,16 @@ export class DeckUiBridge {
         this.loginSession?.cancel();
 
         const method = cmd.method === "sso" ? "sso" : "google";
+        const normalizedInputSso = cmd.ssoUrl ? normalizeSsoProvider(cmd.ssoUrl) : "";
+        const ssoUrl = method === "sso" ? (normalizedInputSso || normalizeSsoProvider(account.ssoUrl || "")) : "";
+        if (method === "sso" && normalizedInputSso && normalizedInputSso !== account.ssoUrl) {
+          const current = this.store.getSettings();
+          const accounts = current.accounts.map((a) =>
+            a.id === account.id ? { ...a, ssoUrl: normalizedInputSso } : a
+          );
+          await this.persistSettings({ ...current, accounts });
+        }
+
         this.activeLogin = {
           accountId: account.id,
           method,
@@ -236,49 +258,83 @@ export class DeckUiBridge {
         };
         await this.pushState();
 
-        this.loginSession = startHeadlessLoginSession(account.id, method, {
-          onAuthUrl: (url) => {
-            streamDeck.logger.info(`Login auth_url ready for ${account.id} (len=${url.length})`);
-            this.activeLogin = {
-              accountId: account.id,
-              method,
-              step: "awaiting_code",
-              authUrl: url,
-              error: null
-            };
-            void streamDeck.system.openUrl(url).catch(() => undefined);
-            void this.pushState();
-          },
-          onVerifying: () => {
-            if (this.activeLogin?.accountId === account.id) {
-              this.activeLogin.step = "verifying";
+        this.loginSession = startHeadlessLoginSession(
+          account.id,
+          method,
+          {
+            onAwaitingSsoUrl: () => {
+              this.activeLogin = {
+                accountId: account.id,
+                method,
+                step: "awaiting_sso_url",
+                authUrl: null,
+                error: null
+              };
+              void this.pushState();
+            },
+            onAuthUrl: (url) => {
+              streamDeck.logger.info(`Login auth_url ready for ${account.id} (len=${url.length})`);
+              this.activeLogin = {
+                accountId: account.id,
+                method,
+                step: "awaiting_code",
+                authUrl: url,
+                error: null
+              };
+              void streamDeck.system.openUrl(url).catch(() => undefined);
+              void this.pushState();
+            },
+            onVerifying: () => {
+              if (this.activeLogin?.accountId === account.id) {
+                this.activeLogin.step = "verifying";
+                void this.pushState();
+              }
+            },
+            onDone: () => {
+              this.loginSession = null;
+              this.activeLogin = null;
+              this.store.setLoading(account.id);
+              void this.pushState();
+              void this.store.refreshAccount(account.id).then(() => this.pushState());
+            },
+            onError: (message) => {
+              this.loginSession = null;
+              this.activeLogin = {
+                accountId: account.id,
+                method,
+                step: "error",
+                authUrl: this.activeLogin?.authUrl ?? null,
+                error: message
+              };
+              void this.pushState();
+            },
+            onCancelled: () => {
+              this.loginSession = null;
+              this.activeLogin = null;
               void this.pushState();
             }
           },
-          onDone: () => {
-            this.loginSession = null;
-            this.activeLogin = null;
-            this.store.setLoading(account.id);
-            void this.pushState();
-            void this.store.refreshAccount(account.id).then(() => this.pushState());
-          },
-          onError: (message) => {
-            this.loginSession = null;
-            this.activeLogin = {
-              accountId: account.id,
-              method,
-              step: "error",
-              authUrl: this.activeLogin?.authUrl ?? null,
-              error: message
-            };
-            void this.pushState();
-          },
-          onCancelled: () => {
-            this.loginSession = null;
-            this.activeLogin = null;
-            void this.pushState();
-          }
-        });
+          ssoUrl || undefined
+        );
+        return;
+      }
+
+      case "submitSsoUrl": {
+        if (!this.loginSession || this.activeLogin?.accountId !== cmd.accountId) return;
+        const trimmed = normalizeSsoProvider(cmd.url);
+        if (!trimmed) return;
+        const current = this.store.getSettings();
+        const accounts = current.accounts.map((a) =>
+          a.id === cmd.accountId ? { ...a, ssoUrl: trimmed } : a
+        );
+        await this.persistSettings({ ...current, accounts });
+        this.activeLogin = {
+          ...this.activeLogin,
+          step: "starting",
+          error: null
+        };
+        await this.pushState();
+        this.loginSession.submitSsoUrl(trimmed);
         return;
       }
 

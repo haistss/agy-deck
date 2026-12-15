@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { buildAnimationFrames } from "./animator.js";
 import { formatResetCountdown, parseAgyUsageJson, selectGroupAndBucket } from "./parser.js";
-import { isAuthRequiredError } from "./quota-store.js";
+import { isAuthRequiredError, isNoQuotaSummaryError } from "./quota-store.js";
 import { renderAccountSummarySvg, renderQuotaTileSvg, renderRefreshAllSvg } from "./svg-renderer.js";
 import {
   AGY_ISOLATE_SCRIPT,
@@ -125,9 +125,11 @@ describe("WSL2 container isolator", () => {
 });
 
 describe("isAuthRequiredError & SVG renderers", () => {
-  it("detects unauthenticated CLI errors", () => {
+  it("detects unauthenticated CLI errors and no-quota Enterprise accounts", () => {
     assert.equal(isAuthRequiredError("User is not authenticated. Please log in."), true);
     assert.equal(isAuthRequiredError("ECONNREFUSED 127.0.0.1"), false);
+    assert.equal(isNoQuotaSummaryError("agy usage exited with code 1 | Error: no quota summary is available for this account"), true);
+    assert.equal(isNoQuotaSummaryError("ECONNREFUSED 127.0.0.1"), false);
   });
 
   it("renders valid SVG for ok, auth_required, runtime_missing, summary, and refresh", () => {
@@ -158,6 +160,20 @@ describe("isAuthRequiredError & SVG renderers", () => {
 
     const summary = renderAccountSummarySvg({ account, snapshot });
     assert.ok(summary.includes("min 15%"));
+
+    const noQuotaTile = renderQuotaTileSvg({
+      account,
+      snapshot: { accountId: "work", fetchedAt: Date.now(), status: "no_quota", groups: [] }
+    });
+    assert.ok(noQuotaTile.includes("∞"));
+    assert.ok(noQuotaTile.includes("enterprise"));
+
+    const noQuotaSummary = renderAccountSummarySvg({
+      account,
+      snapshot: { accountId: "work", fetchedAt: Date.now(), status: "no_quota", groups: [] }
+    });
+    assert.ok(noQuotaSummary.includes("ENTERPRISE"));
+    assert.ok(noQuotaSummary.includes("∞"));
 
     const refresh = renderRefreshAllSvg({ totalAccounts: 2, errorCount: 0, lastUpdatedMs: Date.now() });
     assert.ok(refresh.includes("2 ok"));

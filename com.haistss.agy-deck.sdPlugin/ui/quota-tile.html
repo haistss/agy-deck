@@ -185,6 +185,7 @@
     let settings = {};
     let editingAccountId = null;
     let choosingMethodForId = null;
+    let enteringSsoForId = null;
     let state = {
       runtime: { distro: "agy-deck", installed: false, installing: false, stage: null, version: null, error: null },
       pollIntervalSec: 120,
@@ -194,6 +195,14 @@
     };
 
     const $ = (id) => document.getElementById(id);
+
+    function escapeAttr(str) {
+      return String(str || "")
+        .replaceAll("&", "&amp;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;");
+    }
 
     function send(msg) {
       if (websocket && websocket.readyState === WebSocket.OPEN) {
@@ -328,6 +337,9 @@
           const minPct = allBuckets.length ? Math.min(...allBuckets.map((b) => b.remainingPercent)) : 0;
           badge = `Conectado · min ${minPct}%`;
           dotClass = "ok";
+        } else if (snap?.status === "no_quota") {
+          badge = "Conectado · Enterprise (sem cota)";
+          dotClass = "ok";
         } else if (snap?.status === "loading") {
           badge = "Sincronizando cotas...";
           dotClass = "info";
@@ -343,13 +355,27 @@
         }
 
         let loginPanelHtml = "";
-        if (choosingMethodForId === acc.id && !isActiveLogin) {
+        if (enteringSsoForId === acc.id && !isActiveLogin) {
+          const savedSsoUrl = escapeAttr(acc.ssoUrl || "");
+          loginPanelHtml = `
+            <div class="login-panel">
+              <div class="account-meta">Cole a Workforce Identity Federation URL fornecida pela sua empresa:</div>
+              <div class="login-row">
+                <input type="text" data-sso-input="${acc.id}" value="${savedSsoUrl}" placeholder="https://auth.cloud.google/signin/locations/global/workforcePools/..." />
+              </div>
+              <div class="login-row">
+                <button type="button" data-start-sso="${acc.id}">Continuar com SSO</button>
+                <button type="button" class="secondary" data-close-method="${acc.id}">Cancelar</button>
+              </div>
+            </div>
+          `;
+        } else if (choosingMethodForId === acc.id && !isActiveLogin) {
           loginPanelHtml = `
             <div class="login-panel">
               <div class="account-meta">Escolha o método de login (sem terminal):</div>
               <div class="login-row">
                 <button type="button" data-start-login="${acc.id}" data-method="google">Google</button>
-                <button type="button" class="secondary" data-start-login="${acc.id}" data-method="sso">Enterprise SSO</button>
+                <button type="button" class="secondary" data-choose-sso="${acc.id}">Enterprise SSO</button>
                 <button type="button" class="secondary" data-close-method="${acc.id}">Cancelar</button>
               </div>
             </div>
@@ -360,6 +386,20 @@
               <div class="login-panel">
                 <div class="login-row" style="justify-content:space-between;">
                   <span class="account-meta">Gerando link oficial de login...</span>
+                  <button type="button" class="secondary" data-cancel-login="${acc.id}">Cancelar</button>
+                </div>
+              </div>
+            `;
+          } else if (activeLogin.step === "awaiting_sso_url") {
+            const savedSsoUrl = escapeAttr(acc.ssoUrl || "");
+            loginPanelHtml = `
+              <div class="login-panel">
+                <div class="account-meta">Cole a Workforce Identity Federation URL da sua empresa:</div>
+                <div class="login-row">
+                  <input type="text" data-sso-active-input="${acc.id}" value="${savedSsoUrl}" placeholder="https://auth.cloud.google/signin/locations/global/workforcePools/..." />
+                </div>
+                <div class="login-row">
+                  <button type="button" data-submit-sso="${acc.id}">Continuar</button>
                   <button type="button" class="secondary" data-cancel-login="${acc.id}">Cancelar</button>
                 </div>
               </div>
@@ -397,6 +437,11 @@
           }
         }
 
+        const errorDetailHtml =
+          !isActiveLogin && snap?.status === "error" && snap.error
+            ? `<div class="login-err" style="margin-top:6px;word-break:break-word;">${escapeAttr(snap.error)}</div>`
+            : "";
+
         card.innerHTML = `
           <div class="account-row">
             <div class="account-info">
@@ -407,12 +452,13 @@
               </div>
             </div>
             <div class="account-actions">
-              <button type="button" data-choose-login="${acc.id}" ${isActiveLogin ? "disabled" : ""}>${snap?.status === "ok" ? "Relogar" : "Conectar"}</button>
+              <button type="button" data-choose-login="${acc.id}" ${isActiveLogin ? "disabled" : ""}>${snap?.status === "ok" || snap?.status === "no_quota" ? "Relogar" : "Conectar"}</button>
               <button type="button" class="secondary" data-edit="${acc.id}" title="Editar nome e cor">✎</button>
               <button type="button" class="secondary" data-refresh="${acc.id}" title="Atualizar agora">↻</button>
               <button type="button" class="danger" data-remove="${acc.id}" title="Remover conta">×</button>
             </div>
           </div>
+          ${errorDetailHtml}
           ${loginPanelHtml}
         `;
         listEl.appendChild(card);
@@ -420,20 +466,56 @@
 
       listEl.querySelectorAll("[data-choose-login]").forEach((btn) => {
         btn.addEventListener("click", () => {
+          enteringSsoForId = null;
           choosingMethodForId = btn.dataset.chooseLogin;
+          renderAccountList();
+        });
+      });
+      listEl.querySelectorAll("[data-choose-sso]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          choosingMethodForId = null;
+          enteringSsoForId = btn.dataset.chooseSso;
           renderAccountList();
         });
       });
       listEl.querySelectorAll("[data-close-method]").forEach((btn) => {
         btn.addEventListener("click", () => {
           choosingMethodForId = null;
+          enteringSsoForId = null;
           renderAccountList();
         });
       });
       listEl.querySelectorAll("[data-start-login]").forEach((btn) => {
         btn.addEventListener("click", () => {
           choosingMethodForId = null;
+          enteringSsoForId = null;
           sendToPlugin({ action: "loginAccount", accountId: btn.dataset.startLogin, method: btn.dataset.method });
+        });
+      });
+      listEl.querySelectorAll("[data-start-sso]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.startSso;
+          const input = listEl.querySelector(`[data-sso-input="${id}"]`);
+          const ssoUrl = input ? input.value.trim() : "";
+          if (!ssoUrl) {
+            if (input) input.focus();
+            return;
+          }
+          choosingMethodForId = null;
+          enteringSsoForId = null;
+          sendToPlugin({ action: "loginAccount", accountId: id, method: "sso", ssoUrl });
+        });
+      });
+      listEl.querySelectorAll("[data-submit-sso]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.submitSso;
+          const input = listEl.querySelector(`[data-sso-active-input="${id}"]`);
+          const url = input ? input.value.trim() : "";
+          if (url) {
+            sendToPlugin({ action: "submitSsoUrl", accountId: id, url });
+          } else if (input) {
+            input.focus();
+          }
         });
       });
       listEl.querySelectorAll("[data-submit-code]").forEach((btn) => {

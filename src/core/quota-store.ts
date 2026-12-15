@@ -18,8 +18,17 @@ const AUTH_ERROR_PATTERNS = [
   /oauth/i
 ];
 
+const NO_QUOTA_PATTERNS = [
+  /no\s+quota\s+summary\s+is\s+available/i,
+  /quota\s+summary\s+not\s+available/i
+];
+
 export function isAuthRequiredError(message: string): boolean {
   return AUTH_ERROR_PATTERNS.some((re) => re.test(message));
+}
+
+export function isNoQuotaSummaryError(message: string): boolean {
+  return NO_QUOTA_PATTERNS.some((re) => re.test(message));
 }
 
 export async function fetchAccountUsage(account: AccountConfig, timeoutMs = 20_000): Promise<AgyUsageSnapshot> {
@@ -73,11 +82,21 @@ export async function fetchAccountUsage(account: AccountConfig, timeoutMs = 20_0
       };
     }
 
+    if (isNoQuotaSummaryError(rawMsg)) {
+      return {
+        accountId: account.id,
+        fetchedAt: Date.now(),
+        status: "no_quota",
+        description: "No quota summary available for this account",
+        groups: []
+      };
+    }
+
     return {
       accountId: account.id,
       fetchedAt: Date.now(),
       status: "error",
-      error: rawMsg.slice(0, 160),
+      error: rawMsg.slice(0, 300),
       groups: []
     };
   }

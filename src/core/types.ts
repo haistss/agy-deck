@@ -14,7 +14,7 @@ export type AgyModelGroup = {
   buckets: AgyBucket[];
 };
 
-export type SnapshotStatus = "ok" | "auth_required" | "runtime_missing" | "error" | "loading";
+export type SnapshotStatus = "ok" | "no_quota" | "auth_required" | "runtime_missing" | "error" | "loading";
 
 export type AgyUsageSnapshot = {
   accountId: string;
@@ -29,6 +29,7 @@ export type AccountConfig = {
   id: string;
   label: string;
   color: string;
+  ssoUrl?: string;
 };
 
 export type GlobalDeckSettings = {

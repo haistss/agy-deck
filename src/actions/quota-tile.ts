@@ -69,7 +69,7 @@ export class QuotaTileAction extends SingletonAction<QuotaTileSettings> {
     );
     const snap = await this.store.refreshAccount(account.id);
     await this.renderAction(ev.action, ev.payload.settings);
-    if (snap && snap.status !== "ok") {
+    if (snap && snap.status !== "ok" && snap.status !== "no_quota") {
       await ev.action.showAlert();
     }
   }
